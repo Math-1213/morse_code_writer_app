@@ -10,9 +10,13 @@ import {
   Platform,
   ScrollView,
   KeyboardAvoidingView,
+  NativeModules,
 } from 'react-native';
 import Torch from 'react-native-torch';
-import {playTone} from 'react-native-pure-tone';
+
+// import {playTone} from 'react-native-pure-tone';
+const {ToneGenerator} = NativeModules;
+
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
 import {MORSE_CODE} from '../Helpers/MorseDict.js';
 
@@ -113,28 +117,24 @@ export default function Main() {
   };
 
   const playSound = async () => {
-    if (isPlayingSound || !morse) return; // Bloqueia se já estiver tocando
-    setIsPlayingSound(true); // Desativa o botão
+    if (isPlayingSound || !morse) return;
+    setIsPlayingSound(true);
 
     const freqNum = parseInt(frequency, 10) || 440;
 
-    const triggerTone = (freq, wave, durationMs) => {
-      playTone({
-        frequency: freq,
-        duration: durationMs * 0.001,
-        waveform: wave,
-      });
-    };
+    // Inicializa o AudioTrack nativo uma única vez
+    ToneGenerator.start();
 
     try {
       for (const char of morse) {
         if (char === '.' || char === '-') {
           const duration = char === '.' ? getDotDuration() : getDashDuration();
 
-          triggerTone(freqNum, waveType, duration);
+          // Envia o sinal para o buffer nativo que já está aberto
+          ToneGenerator.playTone(freqNum, waveType, duration);
 
+          // Aguarda o tempo do bipe mais o intervalo
           await delay(duration + getIntraGap());
-          await delay(100);
         } else if (char === ' ') {
           await delay(getShortGap());
         } else if (char === '/') {
@@ -144,7 +144,9 @@ export default function Main() {
     } catch (error) {
       console.error(error);
     } finally {
-      setIsPlayingSound(false); // Reativa o botão ao terminar ou em caso de falha
+      // Finaliza e libera o AudioTrack do Android
+      ToneGenerator.stop();
+      setIsPlayingSound(false);
     }
   };
 
