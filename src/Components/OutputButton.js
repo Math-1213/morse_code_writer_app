@@ -1,13 +1,20 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
 
-
-export default function OutputButton({ title, iconName, onPress }) {
+export default function OutputButton({title, iconName, onPress, disabled}) {
   return (
-    <TouchableOpacity style={styles.button} onPress={onPress}>
+    <TouchableOpacity
+      style={[styles.button, disabled && styles.disabledButton]}
+      onPress={onPress}
+      disabled={disabled}>
       <View style={styles.content}>
-        <FontAwesome5 name={iconName} size={18} color="#FFF" style={styles.icon} />
+        <FontAwesome5
+          name={iconName}
+          size={18}
+          color="#FFF"
+          style={styles.icon}
+        />
         <Text style={styles.buttonText}>{title}</Text>
       </View>
     </TouchableOpacity>
@@ -21,6 +28,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     width: '100%',
+  },
+  disabledButton: {
+    backgroundColor: '#007AFF55',
   },
   content: {
     flexDirection: 'row',

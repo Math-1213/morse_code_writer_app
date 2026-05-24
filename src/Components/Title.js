@@ -1,17 +1,24 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import {StyleSheet, Text, View} from 'react-native';
 
-export default function Title({ isScreenFlash }) {
+export default function Title({isScreenFlash}) {
   return (
     <View style={styles.headerContainer}>
-      <MaterialIcons 
-        name="g-translate" 
-        size={32} 
-        color={isScreenFlash ? '#000' : '#FFD700'} 
+      {/* <Entypo
+        name="dot-single"
+        size={32}
+        color={isScreenFlash ? '#000' : '#FFD700'}
       />
+      <AntDesign
+        name="minus"
+        size={32}
+        color={isScreenFlash ? '#000' : '#FFD700'}
+      /> */}
+      <Text style={[styles.icon, {color: isScreenFlash ? '#000' : '#FFD700'}]}>
+        -- --- .-. ... .
+      </Text>
       <Text style={[styles.title, isScreenFlash && styles.textInverted]}>
-        Conversor Morse Pro
+        Código Morse
       </Text>
     </View>
   );
@@ -31,5 +38,9 @@ const styles = StyleSheet.create({
   },
   textInverted: {
     color: '#000',
+  },
+  icon: {
+    fontSize: 10,
+    fontWeight: 'bold',
   },
 });

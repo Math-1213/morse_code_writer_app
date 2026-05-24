@@ -1,33 +1,50 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, TouchableOpacity, Clipboard, ToastAndroid, Platform } from 'react-native';
+import React, {useState} from 'react';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  TouchableOpacity,
+  Clipboard,
+  ToastAndroid,
+  Platform,
+  ScrollView,
+  KeyboardAvoidingView,
+} from 'react-native';
 import Torch from 'react-native-torch';
-import PureTone from 'react-native-pure-tone';
+import {playTone} from 'react-native-pure-tone';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
-import { MORSE_CODE } from '../Helpers/MorseDict.js';
+import {MORSE_CODE} from '../Helpers/MorseDict.js';
 
 // Componentes internos
 import Title from '../Components/Title.js';
 import WaveSetter from '../Components/WaveSetter.js';
 import OutputButton from '../Components/OutputButton.js';
-import MorseDecoder from '../Components/MorseDecoder.js'; // Novo componente
+import MorseDecoder from '../Components/MorseDecoder.js';
+import SpeedSlider from '../Components/SpeedSlider.js';
 
-const DOT_DURATION = 100;
-const DASH_DURATION = 300;
-const INTRA_CHARACTER_GAP = 100;
-const SHORT_GAP = 300;
-const MEDIUM_GAP = 700;
+// Tempos base originais (Velocidade 1.0x)
+const BASE_DOT_DURATION = 100;
+const BASE_DASH_DURATION = 300;
+const BASE_INTRA_CHARACTER_GAP = 100;
+const BASE_SHORT_GAP = 300;
+const BASE_MEDIUM_GAP = 700;
 
 export default function Main() {
-  const [isEncoderMode, setIsEncoderMode] = useState(true); // Alternador de modo
+  const [isEncoderMode, setIsEncoderMode] = useState(true);
   const [text, setText] = useState('');
   const [morse, setMorse] = useState('');
   const [isScreenFlash, setIsScreenFlash] = useState(false);
 
-  const [frequency, setFrequency] = useState('440');
-  const [isSquareWave, setIsSquareWave] = useState(true);
+  const [isPlayingSound, setIsPlayingSound] = useState(false);
+  const [isPlayingTorch, setIsPlayingTorch] = useState(false);
+  const [isPlayingScreen, setIsPlayingScreen] = useState(false);
 
-  // Atualiza o Morse a partir do Texto puro
-  const handleTextChange = (input) => {
+  const [frequency, setFrequency] = useState('440');
+  const [waveType, setWaveType] = useState('square');
+  const [speed, setSpeed] = useState(1.0); // Estado da velocidade (0.1 até 4.0)
+
+  const handleTextChange = input => {
     setText(input);
     const converted = input
       .toUpperCase()
@@ -38,10 +55,8 @@ export default function Main() {
     setMorse(converted);
   };
 
-  // Callback para quando o Decoder decodificar algo
-  const handleMorseDecoded = (decodedText) => {
+  const handleMorseDecoded = decodedText => {
     setText(decodedText);
-    // Regenera o morse limpo para os seletores de execução (Tela, som, lanterna)
     const converted = decodedText
       .toUpperCase()
       .split('')
@@ -59,125 +74,203 @@ export default function Main() {
     }
   };
 
-  const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  // Funções auxiliares para calcular o tempo ajustado baseado no slider
+  const getDotDuration = () => BASE_DOT_DURATION / speed;
+  const getDashDuration = () => BASE_DASH_DURATION / speed;
+  const getIntraGap = () => BASE_INTRA_CHARACTER_GAP / speed;
+  const getShortGap = () => BASE_SHORT_GAP / speed;
+  const getMediumGap = () => BASE_MEDIUM_GAP / speed;
 
   const playScreen = async () => {
-    for (const char of morse) {
-      if (char === '.') {
-        setIsScreenFlash(true);
-        await delay(DOT_DURATION);
-        setIsScreenFlash(false);
-        await delay(INTRA_CHARACTER_GAP);
-      } else if (char === '-') {
-        setIsScreenFlash(true);
-        await delay(DASH_DURATION);
-        setIsScreenFlash(false);
-        await delay(INTRA_CHARACTER_GAP);
-      } else if (char === ' ') {
-        await delay(SHORT_GAP);
-      } else if (char === '/') {
-        await delay(MEDIUM_GAP);
+    if (isPlayingScreen) return;
+    setIsPlayingScreen(true);
+    try {
+      for (const char of morse) {
+        if (char === '.') {
+          setIsScreenFlash(true);
+          await delay(getDotDuration());
+          setIsScreenFlash(false);
+          await delay(getIntraGap());
+        } else if (char === '-') {
+          setIsScreenFlash(true);
+          await delay(getDashDuration());
+          setIsScreenFlash(false);
+          await delay(getIntraGap());
+        } else if (char === ' ') {
+          await delay(getShortGap());
+        } else if (char === '/') {
+          await delay(getMediumGap());
+        }
       }
+    } catch (error) {
+      console.error('Erro ao tocar flash da tela:', error);
+    } finally {
+      setIsScreenFlash(false);
+      setIsPlayingScreen(false);
     }
   };
 
   const playSound = async () => {
-    const freqNum = parseInt(frequency, 10) || 440;
-    const waveType = isSquareWave ? 'square' : 'sine';
+    if (isPlayingSound || !morse) return; // Bloqueia se já estiver tocando
+    setIsPlayingSound(true); // Desativa o botão
 
-    for (const char of morse) {
-      if (char === '.' || char === '-') {
-        const duration = char === '.' ? DOT_DURATION : DASH_DURATION;
-        PureTone.play(freqNum, waveType);
-        await delay(duration);
-        PureTone.stop();
-        await delay(INTRA_CHARACTER_GAP);
-      } else if (char === ' ') {
-        await delay(SHORT_GAP);
-      } else if (char === '/') {
-        await delay(MEDIUM_GAP);
+    const freqNum = parseInt(frequency, 10) || 440;
+
+    const triggerTone = (freq, wave, durationMs) => {
+      playTone({
+        frequency: freq,
+        duration: durationMs * 0.001,
+        waveform: wave,
+      });
+    };
+
+    try {
+      for (const char of morse) {
+        if (char === '.' || char === '-') {
+          const duration = char === '.' ? getDotDuration() : getDashDuration();
+
+          triggerTone(freqNum, waveType, duration);
+
+          await delay(duration + getIntraGap());
+          await delay(100);
+        } else if (char === ' ') {
+          await delay(getShortGap());
+        } else if (char === '/') {
+          await delay(getMediumGap());
+        }
       }
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsPlayingSound(false); // Reativa o botão ao terminar ou em caso de falha
     }
   };
 
   const playTorch = async () => {
-    for (const char of morse) {
-      if (char === '.') {
-        Torch.switchState(true);
-        await delay(DOT_DURATION);
-        Torch.switchState(false);
-        await delay(INTRA_CHARACTER_GAP);
-      } else if (char === '-') {
-        Torch.switchState(true);
-        await delay(DASH_DURATION);
-        Torch.switchState(false);
-        await delay(INTRA_CHARACTER_GAP);
-      } else if (char === ' ') {
-        await delay(SHORT_GAP);
-      } else if (char === '/') {
-        await delay(MEDIUM_GAP);
+    if (isPlayingTorch || !morse) return;
+    setIsPlayingTorch(true);
+    try {
+      for (const char of morse) {
+        if (char === '.') {
+          Torch.switchState(true);
+          await delay(getDotDuration());
+          Torch.switchState(false);
+          await delay(getIntraGap());
+        } else if (char === '-') {
+          Torch.switchState(true);
+          await delay(getDashDuration());
+          Torch.switchState(false);
+          await delay(getIntraGap());
+        } else if (char === ' ') {
+          await delay(getShortGap());
+        } else if (char === '/') {
+          await delay(getMediumGap());
+        }
       }
+    } catch (error) {
+      console.error('Erro ao tocar flash da câmera:', error);
+    } finally {
+      Torch.switchState(false);
+      setIsPlayingTorch(false);
     }
-    Torch.switchState(false);
   };
 
   return (
-    <View style={[styles.container, isScreenFlash && styles.containerFlash]}>
-      <Title isScreenFlash={isScreenFlash} />
+    <KeyboardAvoidingView
+      style={[styles.container, isScreenFlash && styles.containerFlash]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <Title isScreenFlash={isScreenFlash} />
 
-      {/* Abas para alternar os modos */}
-      <View style={styles.tabContainer}>
-        <TouchableOpacity 
-          style={[styles.tab, isEncoderMode && styles.activeTab]} 
-          onPress={() => { setIsEncoderMode(true); setMorse(''); setText(''); }}
-        >
-          <Text style={[styles.tabText, isEncoderMode && styles.activeTabText]}>Texto ➔ Morse</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.tab, !isEncoderMode && styles.activeTab]} 
-          onPress={() => { setIsEncoderMode(false); setMorse(''); setText(''); }}
-        >
-          <Text style={[styles.tabText, !isEncoderMode && styles.activeTabText]}>Morse ➔ Texto</Text>
-        </TouchableOpacity>
-      </View>
-
-      {isEncoderMode ? (
-        <TextInput
-          style={styles.input}
-          placeholder="Digite seu texto aqui..."
-          placeholderTextColor="#888"
-          value={text}
-          onChangeText={handleTextChange}
-        />
-      ) : (
-        <MorseDecoder onTextDecoded={handleMorseDecoded} />
-      )}
-
-      <WaveSetter
-        frequency={frequency}
-        setFrequency={setFrequency}
-        isSquareWave={isSquareWave}
-        setIsSquareWave={setIsSquareWave}
-      />
-
-      {/* Mostra o resultado em Morse pronto para transmissão */}
-      <View style={styles.morseContainer}>
-        <Text style={[styles.morseText, isScreenFlash && styles.textInverted]}>
-          {morse || (isEncoderMode ? '... --- ...' : '')}
-        </Text>
-        {morse.length > 0 && isEncoderMode && (
-          <TouchableOpacity style={styles.copyButton} onPress={copyToClipboard}>
-            <FontAwesome5 name="copy" size={20} color="#FFD700" />
+        <View style={styles.tabContainer}>
+          <TouchableOpacity
+            style={[styles.tab, isEncoderMode && styles.activeTab]}
+            onPress={() => {
+              setIsEncoderMode(true);
+              setMorse('');
+              setText('');
+            }}>
+            <Text
+              style={[styles.tabText, isEncoderMode && styles.activeTabText]}>
+              Texto ➔ Morse
+            </Text>
           </TouchableOpacity>
-        )}
-      </View>
+          <TouchableOpacity
+            style={[styles.tab, !isEncoderMode && styles.activeTab]}
+            onPress={() => {
+              setIsEncoderMode(false);
+              setMorse('');
+              setText('');
+            }}>
+            <Text
+              style={[styles.tabText, !isEncoderMode && styles.activeTabText]}>
+              Morse ➔ Texto
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-      <View style={styles.buttonContainer}>
-        <OutputButton title="Ver na Tela" iconName="mobile-alt" onPress={playScreen} />
-        <OutputButton title="Ouvir Som Sintetizado" iconName="volume-up" onPress={playSound} />
-        <OutputButton title="Lanterna" iconName="flashlight" onPress={playTorch} />
-      </View>
-    </View>
+        {isEncoderMode ? (
+          <TextInput
+            style={styles.input}
+            placeholder="Digite seu texto aqui..."
+            placeholderTextColor="#888"
+            value={text}
+            onChangeText={handleTextChange}
+          />
+        ) : (
+          <MorseDecoder onTextDecoded={handleMorseDecoded} />
+        )}
+
+        <WaveSetter
+          frequency={frequency}
+          setFrequency={setFrequency}
+          waveType={waveType}
+          setWaveType={setWaveType}
+        />
+
+        <SpeedSlider speed={speed} setSpeed={setSpeed} />
+
+        <View style={styles.morseContainer}>
+          <Text
+            style={[styles.morseText, isScreenFlash && styles.textInverted]}>
+            {morse}
+          </Text>
+          {morse.length > 0 && isEncoderMode && (
+            <TouchableOpacity
+              style={styles.copyButton}
+              onPress={copyToClipboard}>
+              <FontAwesome5 name="copy" size={20} color="#FFD700" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.buttonContainer}>
+          <OutputButton
+            title="Ver na Tela"
+            iconName="mobile-alt"
+            onPress={playScreen}
+            disabled={isPlayingScreen}
+          />
+          <OutputButton
+            title="Ouvir Som"
+            iconName="volume-up"
+            onPress={playSound}
+            disabled={isPlayingSound}
+          />
+          <OutputButton
+            title="Lanterna"
+            iconName="lightbulb"
+            onPress={playTorch}
+            disabled={isPlayingTorch}
+          />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -185,12 +278,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#121212',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
   },
   containerFlash: {
     backgroundColor: '#FFFFFF',
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
   },
   tabContainer: {
     flexDirection: 'row',

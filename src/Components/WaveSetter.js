@@ -1,15 +1,28 @@
 import React from 'react';
-import { StyleSheet, Text, TextInput, View, Switch } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  TouchableOpacity,
+} from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 export default function WaveSetter({
   frequency,
   setFrequency,
-  isSquareWave,
-  setIsSquareWave,
+  waveType, // Alterado de isSquareWave para waveType ('sine', 'square', 'triangle')
+  setWaveType,
 }) {
+  const waves = [
+    {id: 'sine', label: 'Senoidal', icon: 'sine-wave'},
+    {id: 'square', label: 'Quadrada', icon: 'square-wave'},
+    {id: 'triangle', label: 'Triangular', icon: 'triangle-wave'},
+  ];
+
   return (
     <View style={styles.configContainer}>
+      {/* Campo de Frequência */}
       <View style={styles.row}>
         <View style={styles.labelWithIcon}>
           <MaterialCommunityIcons name="waveform" size={20} color="#CCC" />
@@ -24,22 +37,30 @@ export default function WaveSetter({
         />
       </View>
 
-      <View style={styles.row}>
-        <View style={styles.labelWithIcon}>
-          <MaterialCommunityIcons 
-            name={isSquareWave ? 'vector-square' : 'sine-wave'} 
-            size={20} 
-            color="#CCC" 
-          />
-          <Text style={styles.configLabel}>
-            Onda: {isSquareWave ? 'Quadrada' : 'Senoidal'}
-          </Text>
-        </View>
-        <Switch
-          value={isSquareWave}
-          onValueChange={setIsSquareWave}
-          trackColor={{ false: '#767577', true: '#007AFF' }}
-        />
+      {/* Seletores de Tipo de Onda */}
+      <View style={styles.waveSelectorContainer}>
+        {waves.map(wave => (
+          <TouchableOpacity
+            key={wave.id}
+            style={[
+              styles.waveButton,
+              waveType === wave.id && styles.activeWaveButton,
+            ]}
+            onPress={() => setWaveType(wave.id)}>
+            <MaterialCommunityIcons
+              name={wave.icon}
+              size={18}
+              color={waveType === wave.id ? '#FFF' : '#CCC'}
+            />
+            <Text
+              style={[
+                styles.waveButtonText,
+                waveType === wave.id && styles.activeWaveButtonText,
+              ]}>
+              {wave.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
     </View>
   );
@@ -63,7 +84,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flex: 1,
   },
   configLabel: {
     color: '#CCC',
@@ -78,5 +98,34 @@ const styles = StyleSheet.create({
     width: 80,
     textAlign: 'center',
     fontSize: 16,
+  },
+  waveSelectorContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 5,
+  },
+  waveButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#2A2A2A',
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#3E3E3E',
+  },
+  activeWaveButton: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
+  },
+  waveButtonText: {
+    color: '#CCC',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  activeWaveButtonText: {
+    color: '#FFF',
   },
 });

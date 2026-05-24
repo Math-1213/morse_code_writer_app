@@ -1,19 +1,31 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, TouchableOpacity, Clipboard, ToastAndroid, Platform } from 'react-native';
+import React, {useState} from 'react';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  TouchableOpacity,
+  Clipboard,
+  ToastAndroid,
+  Platform,
+} from 'react-native';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
-import { MORSE_CODE } from '../Helpers/MorseDict.js';
+import {MORSE_CODE} from '../Helpers/MorseDict.js';
 
 // Cria o dicionário reverso dinamicamente { '.-': 'A', '-...': 'B', ... }
-const REVERSE_MORSE_CODE = Object.entries(MORSE_CODE).reduce((acc, [key, value]) => {
-  if (value) acc[value] = key;
-  return acc;
-}, {});
+const REVERSE_MORSE_CODE = Object.entries(MORSE_CODE).reduce(
+  (acc, [key, value]) => {
+    if (value) acc[value] = key;
+    return acc;
+  },
+  {},
+);
 
-export default function MorseDecoder({ onTextDecoded }) {
+export default function MorseDecoder({onTextDecoded}) {
   const [morseInput, setMorseInput] = useState('');
   const [decodedText, setDecodedText] = useState('');
 
-  const handleMorseChange = (input) => {
+  const handleMorseChange = input => {
     // Permite apenas caracteres válidos de morse (ponto, traço, espaço e barra)
     const sanitized = input.replace(/[^.\-\s\/]/g, '');
     setMorseInput(sanitized);
@@ -26,12 +38,12 @@ export default function MorseDecoder({ onTextDecoded }) {
     // O caractere '/' separa palavras, espaços simples separam letras
     const words = sanitized.split('/');
     const translated = words
-      .map(word => 
+      .map(word =>
         word
           .trim()
           .split(' ')
           .map(letter => REVERSE_MORSE_CODE[letter] || '?')
-          .join('')
+          .join(''),
       )
       .join(' ');
 
